@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AME Shift Planner — rotating shift &amp; rest planner for aircraft maintenance engineers</title>
+<meta name="description" content="Plan rotating morning/afternoon/night shifts, check rest hours between shifts, flag risky sequences, and find sleep and gym windows. Free, offline, no sign-up.">
+<style>
+  :root{
+    --bg:#f6f7f9; --surface:#ffffff; --surface2:#eef1f5; --text:#17202b; --muted:#5b6a7a;
+    --border:#d9e0e8; --accent:#0b6bcb; --accent-text:#ffffff;
+    --morning:#f5a623; --afternoon:#2e9e6b; --night:#3b4a8c; --off:#9aa7b4;
+    --warn-bg:#fff4e0; --warn-border:#e8a13a; --warn-text:#7a4b00;
+    --danger-bg:#fdecec; --danger-border:#d9534f; --danger-text:#7c1d1a;
+    --ok-bg:#e8f6ee; --ok-border:#2e9e6b; --ok-text:#14532d;
+    --shadow:0 1px 3px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e141c; --surface:#17212d; --surface2:#1e2a39; --text:#e8eef5; --muted:#9db0c3;
+      --border:#2b3b4d; --accent:#3b9eff; --accent-text:#06121f;
+      --morning:#f7b955; --afternoon:#3fc184; --night:#7d8fe0; --off:#6b7d8f;
+      --warn-bg:#3a2c10; --warn-border:#e8a13a; --warn-text:#ffd9a0;
+      --danger-bg:#3d1717; --danger-border:#d9534f; --danger-text:#ffb3b0;
+      --ok-bg:#123524; --ok-border:#2e9e6b; --ok-text:#a7e8c5;
+      --shadow:0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+       background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:20px 16px}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+  header .wrap{padding:0}
+  h1{margin:0;font-size:1.55rem;letter-spacing:-.02em}
+  h1 .plane{color:var(--accent)}
+  .tagline{color:var(--muted);margin:4px 0 0;max-width:70ch}
+  main{padding:20px 0 48px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+        box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+  h2{font-size:1.05rem;margin:0 0 12px}
+  label{font-size:.85rem;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;
+        background:var(--surface);color:var(--text);font-size:1rem}
+  .grid{display:grid;gap:14px}
+  .grid.controls{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+  .pattern-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .chip{border:2px solid var(--border);background:var(--surface2);color:var(--text);
+        border-radius:999px;padding:7px 14px;font-size:.92rem;font-weight:600;cursor:pointer}
+  .chip:hover{border-color:var(--accent)}
+  .chip .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+  .seq{display:flex;flex-wrap:wrap;gap:6px;min-height:38px;align-items:center;
+       border:1px dashed var(--border);border-radius:8px;padding:6px}
+  .seq .empty{color:var(--muted);font-size:.9rem;padding:4px 6px}
+  .seq-item{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 6px 5px 12px;
+        font-size:.88rem;font-weight:700;color:#fff}
+  .seq-item.morning{background:var(--morning);color:#3a2700}
+  .seq-item.afternoon{background:var(--afternoon)}
+  .seq-item.night{background:var(--night)}
+  .seq-item.off{background:var(--off)}
+  .seq-item button{border:0;background:rgba(255,255,255,.35);color:inherit;width:20px;height:20px;
+        border-radius:50%;cursor:pointer;font-size:.8rem;line-height:1;padding:0}
+  .btn{background:var(--accent);color:var(--accent-text);border:0;border-radius:8px;
+        padding:10px 18px;font-size:1rem;font-weight:700;cursor:pointer}
+  .btn.secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+  .btn:hover{filter:brightness(1.08)}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.88rem;color:var(--muted);margin-top:10px}
+  .legend .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+  .summary{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .stat{background:var(--surface2);border-radius:10px;padding:12px}
+  .stat .n{font-size:1.5rem;font-weight:800;line-height:1.15}
+  .stat .l{font-size:.8rem;color:var(--muted);font-weight:600}
+  .alert{border:1px solid;border-radius:10px;padding:11px 14px;margin-bottom:10px;font-size:.94rem}
+  .alert.warn{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-text)}
+  .alert.danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger-text)}
+  .alert.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok-text)}
+  .week{margin-bottom:22px}
+  .week h3{margin:0 0 8px;font-size:.98rem}
+  .week h3 .hours{color:var(--muted);font-weight:600;font-size:.88rem}
+  .days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+  .day{border:1px solid var(--border);border-radius:10px;padding:9px;min-height:118px;background:var(--surface)}
+  .day.today{outline:2px solid var(--accent);outline-offset:-2px}
+  .day .dow{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .day .date{font-weight:800;font-size:1.02rem}
+  .badge{display:inline-block;border-radius:6px;padding:2px 8px;font-size:.78rem;font-weight:800;color:#fff;margin:5px 0 4px}
+  .badge.morning{background:var(--morning);color:#3a2700}
+  .badge.afternoon{background:var(--afternoon)}
+  .badge.night{background:var(--night)}
+  .badge.off{background:var(--off)}
+  .day .times,.day .rest{font-size:.78rem;color:var(--muted)}
+  .day .rest.short{color:var(--danger-text);font-weight:700}
+  .day .tip{font-size:.76rem;margin-top:5px}
+  footer{color:var(--muted);font-size:.86rem;padding:0 0 40px}
+  .hidden{display:none}
+  @media (max-width:720px){
+    .days{grid-template-columns:repeat(2,1fr)}
+    .day{min-height:0}
+    h1{font-size:1.3rem}
+  }
+  @media print{
+    .no-print{display:none!important}
+    body{background:#fff}
+    .card{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1><span class="plane">✈</span> AME Shift Planner</h1>
+    <p class="tagline">A rotating-shift planner built for aircraft maintenance engineers. Lay out your
+    morning / afternoon / night / off pattern, see the next 8 weeks, check the rest you actually get
+    between shifts, and spot the sequences that wreck sleep — before they happen.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card no-print" aria-labelledby="setup-h">
+    <h2 id="setup-h">1 · Your shift pattern</h2>
+    <p style="margin-top:0;color:var(--muted);font-size:.94rem">
+      Tap shifts to build one full rotation cycle, in order. Example for a common line-maintenance
+      roster: Morning → Morning → Afternoon → Afternoon → Night → Night → Off → Off.</p>
+    <div class="pattern-row" id="add-buttons">
+      <button type="button" class="chip" data-add="morning"><span class="dot" style="background:var(--morning)"></span>+ Morning</button>
+      <button type="button" class="chip" data-add="afternoon"><span class="dot" style="background:var(--afternoon)"></span>+ Afternoon</button>
+      <button type="button" class="chip" data-add="night"><span class="dot" style="background:var(--night)"></span>+ Night</button>
+      <button type="button" class="chip" data-add="off"><span class="dot" style="background:var(--off)"></span>+ Off</button>
+      <button type="button" class="chip" id="clear-pattern">Clear</button>
+      <button type="button" class="chip" id="preset-pattern">Load example pattern</button>
+    </div>
+    <div class="seq" id="pattern-seq" aria-live="polite" style="margin-top:12px"></div>
+
+    <h2 style="margin-top:22px">2 · Shift times &amp; start</h2>
+    <div class="grid controls">
+      <div><label for="start-date">Pattern starts on</label>
+        <input type="date" id="start-date"></div>
+      <div><label for="weeks">Weeks to show</label>
+        <select id="weeks">
+          <option value="4">4 weeks</option>
+          <option value="8" selected>8 weeks</option>
+          <option value="12">12 weeks</option>
+        </select></div>
+      <div><label for="morning-start">Morning starts</label>
+        <input type="time" id="morning-start" value="06:00"></div>
+      <div><label for="morning-end">Morning ends</label>
+        <input type="time" id="morning-end" value="14:00"></div>
+      <div><label for="afternoon-start">Afternoon starts</label>
+        <input type="time" id="afternoon-start" value="14:30"></div>
+      <div><label for="afternoon-end">Afternoon ends</label>
+        <input type="time" id="afternoon-end" value="21:30"></div>
+      <div><label for="night-start">Night starts</label>
+        <input type="time" id="night-start" value="21:00"></div>
+      <div><label for="night-end">Night ends (next day)</label>
+        <input type="time" id="night-end" value="07:00"></div>
+      <div><label for="min-rest">Minimum rest warning (hours)</label>
+        <input type="number" id="min-rest" value="12" min="6" max="24" step="0.5"></div>
+      <div><label for="max-nights">Max consecutive nights</label>
+        <input type="number" id="max-nights" value="4" min="1" max="14" step="1"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="generate">Generate calendar</button>
+      <button type="button" class="btn secondary" id="print">Print / save PDF</button>
+    </div>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--morning)"></span>Morning</span>
+      <span><span class="dot" style="background:var(--afternoon)"></span>Afternoon</span>
+      <span><span class="dot" style="background:var(--night)"></span>Night</span>
+      <span><span class="dot" style="background:var(--off)"></span>Off</span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="summary-card" aria-labelledby="summary-h">
+    <h2 id="summary-h">Summary</h2>
+    <div class="summary" id="summary"></div>
+  </section>
+
+  <section class="card hidden" id="alerts-card" aria-labelledby="alerts-h">
+    <h2 id="alerts-h">Rest &amp; fatigue checks</h2>
+    <div id="alerts"></div>
+    <p style="color:var(--muted);font-size:.86rem;margin-bottom:0">
+      These checks are planning aids, not a substitute for your organisation's fatigue risk management
+      system, DGCA / company duty-time limitations, or your own judgement. If a roster looks unsafe,
+      raise it through your normal safety reporting channel.</p>
+  </section>
+
+  <section id="calendar" aria-live="polite"></section>
+</main>
+
+<footer class="wrap">
+  <p>AME Shift Planner — a free, open-source tool. Everything runs in your browser; no data leaves
+  your device. Sleep and gym windows are suggestions based on shift end/start times, not medical advice.</p>
+</footer>
+
+<script>
+"use strict";
+/* ============================================================
+   AME Shift Planner — core logic
+   The pure functions below (buildSchedule, restBetween,
+   findRisks, weeklyHours, suggestWindows) are also exercised
+   by tests.js under Node. Keep them free of DOM access.
+   ============================================================ */
+
+var SHIFT_LABELS = { morning: "Morning", afternoon: "Afternoon", night: "Night", off: "Off" };
+
+function parseTimeToMinutes(t) {
+  var parts = String(t).split(":");
+  return (parseInt(parts[0], 10) * 60) + parseInt(parts[1], 10);
+}
+
+function formatMinutes(total) {
+  var m = ((total % 1440) + 1440) % 1440;
+  var h = Math.floor(m / 60), mm = m % 60;
+  return (h < 10 ? "0" : "") + h + ":" + (mm < 10 ? "0" : "") + mm;
+}
+
+function formatHours(h) {
+  var rounded = Math.round(h * 10) / 10;
+  return (rounded % 1 === 0 ? String(rounded) : rounded.toFixed(1)) + "h";
+}
+
+/* Shift timing in minutes from midnight of the day the shift starts.
+   Night shifts end after midnight, so endMin can exceed 1440. */
+function shiftTiming(type, times) {
+  if (type === "off") return null;
+  var start = parseTimeToMinutes(times[type].start);
+  var end = parseTimeToMinutes(times[type].end);
+  if (end <= start) end += 1440; // crosses midnight
+  return { startMin: start, endMin: end, durationH: (end - start) / 60 };
+}
+
+/* Build a day-by-day schedule.
+   pattern: array of shift types, repeated.
+   startDate: Date at local midnight for day 0 of the pattern.
+   days: number of days to generate.
+   Returns [{date, type, startMin, endMin, durationH}] where
+   startMin/endMin are minutes from that day's midnight. */
+function buildSchedule(pattern, startDate, days, times) {
+  var out = [];
+  for (var i = 0; i < days; i++) {
+    var type = pattern[i % pattern.length];
+    var date = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+    var timing = shiftTiming(type, times);
+    out.push({
+      index: i,
+      date: date,
+      type: type,
+      startMin: timing ? timing.startMin : null,
+      endMin: timing ? timing.endMin : null,
+      durationH: timing ? timing.durationH : 0
+    });
+  }
+  return out;
+}
+
+/* Rest in hours between the end of shift a and the start of the
+   next working shift b (b.index > a.index). Returns null if
+   either day is off. */
+function restBetween(a, b) {
+  if (!a || !b || a.type === "off" || b.type === "off") return null;
+  var endAbs = a.index * 1440 + a.endMin;
+  var startAbs = b.index * 1440 + b.startMin;
+  return (startAbs - endAbs) / 60;
+}
+
+/* For each working day, rest since the previous working shift. */
+function restBeforeEach(schedule) {
+  var result = new Array(schedule.length).fill(null);
+  var prev = null;
+  for (var i = 0; i < schedule.length; i++) {
+    var day = schedule[i];
+    if (day.type !== "off") {
+      if (prev) result[i] = restBetween(prev, day);
+      prev = day;
+    }
+  }
+  return result;
+}
+
+/* Find risky sequences.
+   opts: {minRestH, maxConsecutiveNights}
+   Returns [{level:'danger'|'warn', index, message}] */
+function findRisks(schedule, opts) {
+  var risks = [];
+  var rests = restBeforeEach(schedule);
+  var prevWorking = null;
+  var nightStreak = 0;
+  for (var i = 0; i < schedule.length; i++) {
+    var day = schedule[i];
+    if (day.type === "night") {
+      nightStreak++;
+      if (nightStreak === opts.maxConsecutiveNights + 1) {
+        risks.push({
+          level: "warn", index: i,
+          message: "More than " + opts.maxConsecutiveNights + " consecutive night shifts in a row starting around here — cumulative fatigue builds fast beyond this point."
+        });
+      }
+    } else {
+      nightStreak = 0;
+    }
+    if (day.type !== "off" && prevWorking) {
+      var rest = rests[i];
+      if (rest !== null && rest < opts.minRestH) {
+        var quickReturn = prevWorking.type === "night" && day.type === "morning";
+        risks.push({
+          level: rest < 8 ? "danger" : "warn",
+          index: i,
+          message: (quickReturn ? "Quick return: night shift into an early morning. " : "") +
+            "Only " + formatHours(rest) + " between the end of your " +
+            SHIFT_LABELS[prevWorking.type].toLowerCase() + " shift and this " +
+            SHIFT_LABELS[day.type].toLowerCase() + " shift (your minimum is " +
+            formatHours(opts.minRestH) + ")."
+        });
+      }
+      // Backward rotation: start time moves earlier day to day
+      // (e.g. afternoon -> morning, night -> afternoon) is harder
+      // on circadian rhythm than forward rotation.
+      if (day.index === prevWorking.index + 1 && day.startMin < prevWorking.startMin - 60) {
+        risks.push({
+          level: "warn", index: i,
+          message: "Backward rotation: " + SHIFT_LABELS[prevWorking.type] + " into " +
+            SHIFT_LABELS[day.type] + " moves your start earlier, which is harder to adapt to than rotating forward."
+        });
+      }
+    }
+    if (day.type !== "off") prevWorking = day;
+  }
+  return risks;
+}
+
+/* Total scheduled hours per 7-day block, aligned to schedule start. */
+function weeklyHours(schedule) {
+  var weeks = [];
+  for (var i = 0; i < schedule.length; i++) {
+    var w = Math.floor(i / 7);
+    if (!weeks[w]) weeks[w] = { hours: 0, shifts: 0, nights: 0 };
+    weeks[w].hours += schedule[i].durationH;
+    if (schedule[i].type !== "off") weeks[w].shifts++;
+    if (schedule[i].type === "night") weeks[w].nights++;
+  }
+  return weeks;
+}
+
+/* Suggest a sleep window and a gym window for a given day,
+   based on the shift and the next day's shift.
+   Returns {sleep: "22:30–05:00" | null, gym: string | null, note} */
+function suggestWindows(day, nextDay) {
+  if (day.type === "off") {
+    return {
+      sleep: "23:00–07:00",
+      gym: "Any time — late morning suits most people",
+      note: nextDay && nextDay.type === "night"
+        ? "Night shift tomorrow: a late-afternoon nap (60–90 min) helps."
+        : "Keep a regular sleep time to anchor your body clock."
+    };
+  }
+  if (day.type === "morning") {
+    return {
+      sleep: "22:00–" + formatMinutes(day.startMin - 60),
+      gym: formatMinutes(day.endMin + 60) + " onwards, after food and a short rest",
+      note: "Protect the early bedtime — it is what makes mornings sustainable."
+    };
+  }
+  if (day.type === "afternoon") {
+    return {
+      sleep: "00:00–08:00",
+      gym: "Late morning, finishing at least 2h before shift start",
+      note: "Morning light + training before an afternoon shift usually beats training after it."
+    };
+  }
+  // night
+  return {
+    sleep: formatMinutes(day.endMin + 60) + "–" + formatMinutes(day.endMin + 60 + 7 * 60) +
+           " (main sleep after shift)",
+    gym: "Before the shift, early evening — avoid hard training right after a night shift",
+    note: "Sunglasses on the way home and a dark, cool room help daytime sleep."
+  };
+}
+
+/* Export for Node tests without affecting the browser. */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    SHIFT_LABELS: SHIFT_LABELS,
+    parseTimeToMinutes: parseTimeToMinutes,
+    formatMinutes: formatMinutes,
+    formatHours: formatHours,
+    shiftTiming: shiftTiming,
+    buildSchedule: buildSchedule,
+    restBetween: restBetween,
+    restBeforeEach: restBeforeEach,
+    findRisks: findRisks,
+    weeklyHours: weeklyHours,
+    suggestWindows: suggestWindows
+  };
+}
+
+/* ============================================================
+   UI wiring (browser only)
+   ============================================================ */
+if (typeof document !== "undefined") {
+  var pattern = [];
+  var seqEl = document.getElementById("pattern-seq");
+
+  function renderPattern() {
+    seqEl.innerHTML = "";
+    if (!pattern.length) {
+      var empty = document.createElement("span");
+      empty.className = "empty";
+      empty.textContent = "No pattern yet — tap the shift buttons above to build your rotation.";
+      seqEl.appendChild(empty);
+      return;
+    }
+    pattern.forEach(function (type, i) {
+      var item = document.createElement("span");
+      item.className = "seq-item " + type;
+      item.textContent = SHIFT_LABELS[type];
+      var remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Remove this " + SHIFT_LABELS[type] + " shift";
+      remove.setAttribute("aria-label", remove.title);
+      remove.addEventListener("click", function () {
+        pattern.splice(i, 1);
+        renderPattern();
+      });
+      item.appendChild(remove);
+      seqEl.appendChild(item);
+    });
+  }
+
+  document.getElementById("add-buttons").addEventListener("click", function (e) {
+    var type = e.target.getAttribute && e.target.getAttribute("data-add");
+    if (type) { pattern.push(type); renderPattern(); }
+  });
+  document.getElementById("clear-pattern").addEventListener("click", function () {
+    pattern = []; renderPattern();
+  });
+  document.getElementById("preset-pattern").addEventListener("click", function () {
+    pattern = ["morning", "morning", "afternoon", "afternoon", "night", "night", "off", "off"];
+    renderPattern();
+  });
+
+  var startInput = document.getElementById("start-date");
+  var today = new Date();
+  startInput.value = today.getFullYear() + "-" +
+    String(today.getMonth() + 1).padStart(2, "0") + "-" +
+    String(today.getDate()).padStart(2, "0");
+
+  function readTimes() {
+    return {
+      morning:   { start: document.getElementById("morning-start").value || "06:00",
+                   end:   document.getElementById("morning-end").value || "14:00" },
+      afternoon: { start: document.getElementById("afternoon-start").value || "14:30",
+                   end:   document.getElementById("afternoon-end").value || "21:30" },
+      night:     { start: document.getElementById("night-start").value || "21:00",
+                   end:   document.getElementById("night-end").value || "07:00" }
+    };
+  }
+
+  function fmtDate(d) {
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  function fmtDow(d) {
+    return d.toLocaleDateString(undefined, { weekday: "short" });
+  }
+  function isToday(d) {
+    var n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function generate() {
+    var alertsCard = document.getElementById("alerts-card");
+    var summaryCard = document.getElementById("summary-card");
+    var calendarEl = document.getElementById("calendar");
+    if (!pattern.length) {
+      alertsCard.classList.remove("hidden");
+      document.getElementById("alerts").innerHTML =
+        '<div class="alert warn">Add at least one shift to your pattern first — or tap “Load example pattern”.</div>';
+      summaryCard.classList.add("hidden");
+      calendarEl.innerHTML = "";
+      return;
+    }
+    var parts = startInput.value.split("-").map(Number);
+    var startDate = new Date(parts[0], parts[1] - 1, parts[2]);
+    var weeks = parseInt(document.getElementById("weeks").value, 10);
+    var minRestH = parseFloat(document.getElementById("min-rest").value) || 12;
+    var maxNights = parseInt(document.getElementById("max-nights").value, 10) || 4;
+    var times = readTimes();
+
+    var schedule = buildSchedule(pattern, startDate, weeks * 7, times);
+    var rests = restBeforeEach(schedule);
+    var risks = findRisks(schedule, { minRestH: minRestH, maxConsecutiveNights: maxNights });
+    var perWeek = weeklyHours(schedule);
+
+    /* Summary */
+    var totalHours = schedule.reduce(function (s, d) { return s + d.durationH; }, 0);
+    var nightCount = schedule.filter(function (d) { return d.type === "night"; }).length;
+    var offCount = schedule.filter(function (d) { return d.type === "off"; }).length;
+    var restValues = rests.filter(function (r) { return r !== null; });
+    var minRest = restValues.length ? Math.min.apply(null, restValues) : null;
+    document.getElementById("summary").innerHTML =
+      stat(formatHours(totalHours / weeks), "avg hours / week") +
+      stat(String(nightCount), "night shifts in " + weeks + " weeks") +
+      stat(String(offCount), "days off") +
+      stat(minRest === null ? "—" : formatHours(minRest), "shortest rest between shifts");
+    summaryCard.classList.remove("hidden");
+
+    /* Alerts */
+    var alertsHtml = "";
+    if (!risks.length) {
+      alertsHtml = '<div class="alert ok">No risky sequences found in this window: every rest ' +
+        'period is at least ' + formatHours(minRestH) + ', no run of more than ' + maxNights +
+        ' nights, and no backward rotations. Still listen to your body — a clean pattern on ' +
+        'paper can feel different in week six.</div>';
+    } else {
+      var seen = {};
+      risks.forEach(function (r) {
+        var key = r.message;
+        if (seen[key]) { seen[key].count++; return; }
+        seen[key] = { risk: r, count: 1 };
+      });
+      Object.keys(seen).forEach(function (key) {
+        var entry = seen[key];
+        var first = schedule[entry.risk.index];
+        alertsHtml += '<div class="alert ' + entry.risk.level + '"><strong>' +
+          esc(fmtDow(first.date) + " " + fmtDate(first.date)) + "</strong> — " +
+          esc(entry.risk.message) +
+          (entry.count > 1 ? " <em>(occurs " + entry.count + " times in this window)</em>" : "") +
+          "</div>";
+      });
+    }
+    document.getElementById("alerts").innerHTML = alertsHtml;
+    alertsCard.classList.remove("hidden");
+
+    /* Calendar */
+    var html = "";
+    for (var w = 0; w < weeks; w++) {
+      var weekDays = schedule.slice(w * 7, w * 7 + 7);
+      html += '<section class="card week"><h3>Week ' + (w + 1) + " · " +
+        esc(fmtDate(weekDays[0].date)) + " – " + esc(fmtDate(weekDays[6].date)) +
+        ' <span class="hours">' + formatHours(perWeek[w].hours) + " scheduled · " +
+        perWeek[w].shifts + " shifts · " + perWeek[w].nights + " nights</span></h3>";
+      html += '<div class="days">';
+      weekDays.forEach(function (day) {
+        var next = schedule[day.index + 1] || null;
+        var win = suggestWindows(day, next);
+        html += '<div class="day' + (isToday(day.date) ? " today" : "") + '">';
+        html += '<div class="dow">' + esc(fmtDow(day.date)) + (isToday(day.date) ? " · today" : "") + "</div>";
+        html += '<div class="date">' + esc(fmtDate(day.date)) + "</div>";
+        html += '<span class="badge ' + day.type + '">' + SHIFT_LABELS[day.type] + "</span>";
+        if (day.type !== "off") {
+          html += '<div class="times">' + formatMinutes(day.startMin) + "–" +
+            formatMinutes(day.endMin) + (day.endMin >= 1440 ? " (+1)" : "") +
+            " · " + formatHours(day.durationH) + "</div>";
+        }
+        var rest = rests[day.index];
+        if (rest !== null) {
+          html += '<div class="rest' + (rest < minRestH ? " short" : "") + '">Rest before: ' +
+            formatHours(rest) + "</div>";
+        }
+        html += '<div class="tip">😴 ' + esc(win.sleep) + "</div>";
+        html += '<div class="tip">🏋️ ' + esc(win.gym) + "</div>";
+        html += "</div>";
+      });
+      html += "</div></section>";
+    }
+    calendarEl.innerHTML = html;
+    calendarEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function stat(n, l) {
+    return '<div class="stat"><div class="n">' + esc(n) + '</div><div class="l">' + esc(l) + "</div></div>";
+  }
+
+  document.getElementById("generate").addEventListener("click", generate);
+  document.getElementById("print").addEventListener("click", function () { window.print(); });
+
+  renderPattern();
+}
+</script>
+</body>
+</html>

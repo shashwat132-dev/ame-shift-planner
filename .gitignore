@@ -1,0 +1,11 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# No dependencies or build output in this project, but keep
+# the usual suspects out if that ever changes.
+node_modules/
+dist/
