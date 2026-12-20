@@ -109,5 +109,17 @@ check("off day has a sleep window", typeof offWin.sleep === "string" && offWin.s
 const morningWin = L.suggestWindows(sched[0], sched[1]);
 check("morning gym is after shift", /onwards/.test(morningWin.gym));
 
+console.log("Saved / shared state");
+const state = {
+  pattern, startDate: "2026-12-21", weeks: 8, times: TIMES,
+  minRestH: 12, maxNights: 4
+};
+const roundTrip = L.decodeState("?" + L.encodeState(state));
+check("state round-trips through a share link",
+  JSON.stringify(roundTrip) === JSON.stringify(state));
+eq("bad pattern rejected", L.decodeState("p=XYZ&s=2026-12-21&w=8&ms=06:00&me=14:00&as=14:30&ae=21:30&ns=21:00&ne=07:00&mr=12&mn=4"), null);
+eq("bad time rejected", L.decodeState(L.encodeState(state).replace("ms=06:00", "ms=25:99")), null);
+eq("empty query rejected", L.decodeState(""), null);
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

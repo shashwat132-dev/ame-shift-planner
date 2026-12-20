@@ -44,6 +44,10 @@ things that protect recovery: sleep and exercise.
 - **Sleep & gym windows** — a suggested main-sleep window and training slot
   for every day, based on that day's shift (e.g. no hard training straight
   after a night shift; a pre-night-shift nap reminder on off days).
+- **Saved & shareable** — your pattern, shift times and start date are saved
+  in your own browser (localStorage, nothing uploaded) and restored on your
+  next visit; **Copy share link** makes a link that opens with that exact
+  roster loaded, so a colleague on the same rotation can start from yours.
 
 ## How to use
 
@@ -54,7 +58,8 @@ things that protect recovery: sleep and exercise.
 3. Set the date your pattern starts, adjust shift times if yours differ from
    the defaults (06:00–14:00 / 14:30–21:30 / 21:00–07:00), and generate.
 
-That's it. Nothing is uploaded anywhere; closing the tab discards your input.
+That's it. Nothing is uploaded anywhere; your pattern is kept only in your
+browser's local storage, and **Reset saved pattern** clears it.
 
 ## Running the tests
 
@@ -79,7 +84,7 @@ with fatigue-management expertise.
 
 ## Roadmap
 
-- [ ] Save patterns in the browser (localStorage) and share via URL
+- [x] Save patterns in the browser (localStorage) and share via URL
 - [ ] 12-hour shift presets and common roster templates (e.g. 2-2-3, Panama)
 - [ ] Export to calendar (.ics) so shifts land in your phone calendar
 - [ ] Commute time input, so rest reflects door-to-door reality

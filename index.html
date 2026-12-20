@@ -160,8 +160,12 @@
     </div>
     <div class="actions">
       <button type="button" class="btn" id="generate">Generate calendar</button>
+      <button type="button" class="btn secondary" id="share">Copy share link</button>
       <button type="button" class="btn secondary" id="print">Print / save PDF</button>
+      <button type="button" class="btn secondary" id="reset">Reset saved pattern</button>
     </div>
+    <p id="save-status" role="status" style="color:var(--muted);font-size:.88rem;margin:10px 0 0">
+      Your pattern is saved only in this browser, so it is here when you come back.</p>
     <div class="legend">
       <span><span class="dot" style="background:var(--morning)"></span>Morning</span>
       <span><span class="dot" style="background:var(--afternoon)"></span>Afternoon</span>
@@ -377,6 +381,68 @@ function suggestWindows(day, nextDay) {
   };
 }
 
+/* Shareable / saved state. Pattern letters: M/A/N/O.
+   encodeState returns a query string; decodeState accepts one
+   (with or without "?") and returns null for anything invalid,
+   so a mangled link can never produce a broken planner. */
+var PATTERN_CODES = { morning: "M", afternoon: "A", night: "N", off: "O" };
+var CODE_PATTERNS = { M: "morning", A: "afternoon", N: "night", O: "off" };
+
+function isTimeString(t) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t));
+}
+function isDateString(t) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(t));
+}
+
+function encodeState(state) {
+  var p = state.pattern.map(function (t) { return PATTERN_CODES[t]; }).join("");
+  var q = [
+    "p=" + p,
+    "s=" + state.startDate,
+    "w=" + state.weeks,
+    "ms=" + state.times.morning.start, "me=" + state.times.morning.end,
+    "as=" + state.times.afternoon.start, "ae=" + state.times.afternoon.end,
+    "ns=" + state.times.night.start, "ne=" + state.times.night.end,
+    "mr=" + state.minRestH,
+    "mn=" + state.maxNights
+  ];
+  return q.join("&");
+}
+
+function decodeState(query) {
+  if (!query) return null;
+  var params = {};
+  String(query).replace(/^\?/, "").split("&").forEach(function (pair) {
+    var i = pair.indexOf("=");
+    if (i > 0) params[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1));
+  });
+  if (!params.p || !/^[MANO]{1,56}$/.test(params.p)) return null;
+  if (!isDateString(params.s)) return null;
+  var weeks = parseInt(params.w, 10);
+  if ([4, 8, 12].indexOf(weeks) === -1) return null;
+  var timeKeys = ["ms", "me", "as", "ae", "ns", "ne"];
+  for (var i = 0; i < timeKeys.length; i++) {
+    if (!isTimeString(params[timeKeys[i]])) return null;
+  }
+  var minRestH = parseFloat(params.mr);
+  var maxNights = parseInt(params.mn, 10);
+  if (!(minRestH >= 6 && minRestH <= 24)) return null;
+  if (!(maxNights >= 1 && maxNights <= 14)) return null;
+  return {
+    pattern: params.p.split("").map(function (c) { return CODE_PATTERNS[c]; }),
+    startDate: params.s,
+    weeks: weeks,
+    times: {
+      morning:   { start: params.ms, end: params.me },
+      afternoon: { start: params.as, end: params.ae },
+      night:     { start: params.ns, end: params.ne }
+    },
+    minRestH: minRestH,
+    maxNights: maxNights
+  };
+}
+
 /* Export for Node tests without affecting the browser. */
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
@@ -390,7 +456,9 @@ if (typeof module !== "undefined" && module.exports) {
     restBeforeEach: restBeforeEach,
     findRisks: findRisks,
     weeklyHours: weeklyHours,
-    suggestWindows: suggestWindows
+    suggestWindows: suggestWindows,
+    encodeState: encodeState,
+    decodeState: decodeState
   };
 }
 
@@ -399,6 +467,7 @@ if (typeof module !== "undefined" && module.exports) {
    ============================================================ */
 if (typeof document !== "undefined") {
   var pattern = [];
+  var suppressSave = false;
   var seqEl = document.getElementById("pattern-seq");
 
   function renderPattern() {
@@ -408,6 +477,7 @@ if (typeof document !== "undefined") {
       empty.className = "empty";
       empty.textContent = "No pattern yet — tap the shift buttons above to build your rotation.";
       seqEl.appendChild(empty);
+      saveState();
       return;
     }
     pattern.forEach(function (type, i) {
@@ -426,6 +496,7 @@ if (typeof document !== "undefined") {
       item.appendChild(remove);
       seqEl.appendChild(item);
     });
+    saveState();
   }
 
   document.getElementById("add-buttons").addEventListener("click", function (e) {
@@ -457,6 +528,62 @@ if (typeof document !== "undefined") {
     };
   }
 
+  var STORAGE_KEY = "ame-shift-planner-state-v1";
+  function setStatus(msg) {
+    document.getElementById("save-status").textContent = msg;
+  }
+  function collectState() {
+    return {
+      pattern: pattern.slice(),
+      startDate: startInput.value,
+      weeks: parseInt(document.getElementById("weeks").value, 10) || 8,
+      times: readTimes(),
+      minRestH: parseFloat(document.getElementById("min-rest").value) || 12,
+      maxNights: parseInt(document.getElementById("max-nights").value, 10) || 4
+    };
+  }
+  function saveState() {
+    if (suppressSave || !pattern.length) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, encodeState(collectState()));
+      setStatus("Saved in this browser — your pattern will be here when you come back.");
+    } catch (e) { /* storage unavailable (private mode etc.) */ }
+  }
+  function applyState(state) {
+    suppressSave = true;
+    pattern = state.pattern.slice();
+    startInput.value = state.startDate;
+    document.getElementById("weeks").value = String(state.weeks);
+    document.getElementById("morning-start").value = state.times.morning.start;
+    document.getElementById("morning-end").value = state.times.morning.end;
+    document.getElementById("afternoon-start").value = state.times.afternoon.start;
+    document.getElementById("afternoon-end").value = state.times.afternoon.end;
+    document.getElementById("night-start").value = state.times.night.start;
+    document.getElementById("night-end").value = state.times.night.end;
+    document.getElementById("min-rest").value = state.minRestH;
+    document.getElementById("max-nights").value = state.maxNights;
+    renderPattern();
+    suppressSave = false;
+  }
+  function loadState() {
+    var fromLink = decodeState(window.location.search);
+    if (fromLink) {
+      applyState(fromLink);
+      saveState();
+      setStatus("Loaded from the shared link and saved in this browser.");
+      return true;
+    }
+    try {
+      var saved = decodeState(localStorage.getItem(STORAGE_KEY));
+      if (saved) {
+        applyState(saved);
+        setStatus("Restored your saved pattern from this browser.");
+        return true;
+      }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
   function fmtDate(d) {
     return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
@@ -473,7 +600,7 @@ if (typeof document !== "undefined") {
     });
   }
 
-  function generate() {
+  function generate(scroll) {
     var alertsCard = document.getElementById("alerts-card");
     var summaryCard = document.getElementById("summary-card");
     var calendarEl = document.getElementById("calendar");
@@ -570,17 +697,50 @@ if (typeof document !== "undefined") {
       html += "</div></section>";
     }
     calendarEl.innerHTML = html;
-    calendarEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    saveState();
+    if (scroll !== false) calendarEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function stat(n, l) {
     return '<div class="stat"><div class="n">' + esc(n) + '</div><div class="l">' + esc(l) + "</div></div>";
   }
 
-  document.getElementById("generate").addEventListener("click", generate);
+  document.getElementById("generate").addEventListener("click", function () { generate(true); });
   document.getElementById("print").addEventListener("click", function () { window.print(); });
+  document.getElementById("share").addEventListener("click", function () {
+    if (!pattern.length) {
+      setStatus("Build a pattern first, then copy a link that opens with it loaded.");
+      return;
+    }
+    var link = window.location.origin + window.location.pathname + "?" + encodeState(collectState());
+    saveState();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () {
+        setStatus("Share link copied — it opens with this exact pattern, times and start date.");
+      }, function () { window.prompt("Copy your share link:", link); });
+    } else {
+      window.prompt("Copy your share link:", link);
+    }
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    suppressSave = true;
+    pattern = [];
+    renderPattern();
+    suppressSave = false;
+    setStatus("Saved pattern cleared from this browser.");
+  });
+  ["start-date", "weeks", "morning-start", "morning-end", "afternoon-start",
+   "afternoon-end", "night-start", "night-end", "min-rest", "max-nights"]
+    .forEach(function (id) {
+      document.getElementById(id).addEventListener("change", saveState);
+    });
 
-  renderPattern();
+  if (loadState()) {
+    generate(false);
+  } else {
+    renderPattern();
+  }
 }
 </script>
 </body>
