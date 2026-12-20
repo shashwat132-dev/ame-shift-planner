@@ -133,5 +133,10 @@ check("pdf has xref and catalog", /xref/.test(pdf) && /\/Type \/Catalog/.test(pd
 const longPdf = L.makePdf(Array.from({ length: 200 }, (_, i) => "line " + i));
 check("long pdf paginates", (longPdf.match(/\/Type \/Page[^s]/g) || []).length >= 4);
 
+eq("long date format", L.longDate(new Date(2026, 11, 20)), "20th December 2026");
+eq("ordinal 1st", L.longDate(new Date(2027, 0, 1)), "1st January 2027");
+eq("ordinal 23rd", L.longDate(new Date(2027, 0, 23)), "23rd January 2027");
+check("pdf lines use long dates", pdfLines.some(l => /\d+(st|nd|rd|th) [A-Z][a-z]+ 202\d/.test(l)));
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -449,6 +449,16 @@ function decodeState(query) {
    makePdf wraps lines into a valid multi-page PDF using the
    built-in Helvetica font. This works in in-app browsers where
    window.print() silently does nothing. */
+
+function ordinal(n) {
+  var s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+function longDate(d) {
+  var months = ["January","February","March","April","May","June","July",
+    "August","September","October","November","December"];
+  return ordinal(d.getDate()) + " " + months[d.getMonth()] + " " + d.getFullYear();
+}
 function pdfEscape(t) {
   return String(t).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
     .replace(/[^\x20-\x7E]/g, "-");
@@ -457,7 +467,7 @@ function buildPdfLines(schedule, rests, risks, opts) {
   var lines = [];
   lines.push("AME Shift Planner");
   lines.push("Pattern: " + opts.pattern.map(function (t) { return SHIFT_LABELS[t]; }).join(" -> "));
-  lines.push("Starts: " + opts.startDate + "   Weeks: " + opts.weeks +
+  lines.push("Starts: " + longDate(new Date(opts.startDate + "T00:00:00")) + "   Weeks: " + opts.weeks +
     "   Min rest warning: " + formatHours(opts.minRestH) +
     "   Max consecutive nights: " + opts.maxNights);
   lines.push("");
@@ -483,10 +493,8 @@ function buildPdfLines(schedule, rests, risks, opts) {
       " scheduled, " + perWeek[w].shifts + " shifts, " + perWeek[w].nights + " nights)");
     weekDays.forEach(function (day) {
       var d = day.date;
-      var dateStr = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
-        "-" + String(d.getDate()).padStart(2, "0");
-      var dow = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()];
-      var line = "  " + dow + " " + dateStr + "  " + SHIFT_LABELS[day.type];
+      var dow = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()];
+      var line = "  " + dow + ", " + longDate(d) + "  -  " + SHIFT_LABELS[day.type];
       if (day.type !== "off") {
         line += "  " + formatMinutes(day.startMin) + "-" + formatMinutes(day.endMin) +
           (day.endMin >= 1440 ? " (+1)" : "") + "  " + formatHours(day.durationH);
@@ -560,6 +568,7 @@ if (typeof module !== "undefined" && module.exports) {
     suggestWindows: suggestWindows,
     encodeState: encodeState,
     decodeState: decodeState,
+    longDate: longDate,
     buildPdfLines: buildPdfLines,
     makePdf: makePdf
   };
