@@ -111,7 +111,7 @@
     <h1><span class="plane">✈</span> AME Shift Planner</h1>
     <p class="tagline">A rotating-shift planner built for aircraft maintenance engineers. Lay out your
     morning / afternoon / night / off pattern, see the next 8 weeks, check the rest you actually get
-    between shifts, and spot the sequences that wreck sleep — before they happen.</p>
+    between shifts, and spot the sequences that wreck sleep — before they happen. Then plan the rest of life around it: sleep, gym, swim, reading, errands and people.</p>
   </div>
 </header>
 
@@ -186,6 +186,14 @@
       These checks are planning aids, not a substitute for your organisation's fatigue risk management
       system, DGCA / company duty-time limitations, or your own judgement. If a roster looks unsafe,
       raise it through your normal safety reporting channel.</p>
+  </section>
+
+  <section class="card hidden no-print" id="life-card" aria-labelledby="life-h">
+    <h2 id="life-h">Life around the roster</h2>
+    <p style="margin-top:0;color:var(--muted);font-size:.94rem">
+      The shift is fixed; everything else negotiates. One realistic anchor per day,
+      placed where your energy actually is — not where a 9-to-5 calendar wishes it were.</p>
+    <div id="life"></div>
   </section>
 
   <section id="calendar" aria-live="polite"></section>
@@ -381,6 +389,61 @@ function suggestWindows(day, nextDay) {
   };
 }
 
+
+/* Life around the roster: one realistic anchor per day type,
+   placed where energy actually is. Pure function for tests. */
+function planLifeDay(day, nextDay) {
+  var win = suggestWindows(day, nextDay);
+  var tomorrowNight = nextDay && nextDay.type === "night";
+  var tomorrowMorning = nextDay && nextDay.type === "morning";
+  if (day.type === "morning") {
+    return {
+      anchor: "Gym after shift, then the evening is yours",
+      plan: [
+        "Sleep " + win.sleep,
+        "Gym " + win.gym,
+        "Reading / family time in the evening",
+        tomorrowMorning ? "Lights out early again - protect the streak"
+          : "No early alarm tomorrow: a slightly later night is fine"
+      ]
+    };
+  }
+  if (day.type === "afternoon") {
+    return {
+      anchor: "Own the morning: train, swim or errands before work",
+      plan: [
+        "Sleep " + win.sleep,
+        "Gym or swim late morning, done 2h before shift",
+        "Errands / admin in the late morning - shops are empty",
+        "Wind down after shift, avoid a heavy meal at midnight"
+      ]
+    };
+  }
+  if (day.type === "night") {
+    return {
+      anchor: "Protect the day sleep; keep the day deliberately small",
+      plan: [
+        "Main sleep " + win.sleep,
+        "Light walk / mobility only - no hard training after nights",
+        "One small thing: a chapter, a call, sunlight for 20 minutes",
+        tomorrowNight ? "Pre-shift nap 60-90 min in the late afternoon"
+          : "Last night done: stay up a little later tonight to flip back"
+      ]
+    };
+  }
+  return {
+    anchor: tomorrowNight ? "Recovery day, with a nap before tomorrow's night"
+      : "Full life day: people, places, the long session",
+    plan: [
+      "Sleep " + win.sleep,
+      "Long gym session, swim, or a hike - the big one goes here",
+      "Family / friends / going out - schedule people on off days",
+      tomorrowNight ? "Late-afternoon nap (60-90 min) before the night shift"
+        : "Meal prep / laundry / life admin in one batch"
+    ]
+  };
+}
+
 /* Shareable / saved state. Pattern letters: M/A/N/O.
    encodeState returns a query string; decodeState accepts one
    (with or without "?") and returns null for anything invalid,
@@ -566,6 +629,7 @@ if (typeof module !== "undefined" && module.exports) {
     findRisks: findRisks,
     weeklyHours: weeklyHours,
     suggestWindows: suggestWindows,
+    planLifeDay: planLifeDay,
     encodeState: encodeState,
     decodeState: decodeState,
     longDate: longDate,
@@ -721,6 +785,7 @@ if (typeof document !== "undefined") {
       document.getElementById("alerts").innerHTML =
         '<div class="alert warn">Add at least one shift to your pattern first — or tap “Load example pattern”.</div>';
       summaryCard.classList.add("hidden");
+      document.getElementById("life-card").classList.add("hidden");
       calendarEl.innerHTML = "";
       return;
     }
@@ -809,6 +874,22 @@ if (typeof document !== "undefined") {
       html += "</div></section>";
     }
     calendarEl.innerHTML = html;
+
+    /* Life around the roster: first 14 days, grouped by date */
+    var lifeHtml = "";
+    schedule.slice(0, 14).forEach(function (day) {
+      var next = schedule[day.index + 1] || null;
+      var life = planLifeDay(day, next);
+      lifeHtml += '<div style="border-top:1px solid var(--border);padding:10px 0">' +
+        "<strong>" + esc(fmtDow(day.date)) + " " + esc(fmtDate(day.date)) + "</strong> " +
+        '<span class="badge ' + day.type + '">' + SHIFT_LABELS[day.type] + "</span> " +
+        "<span>" + esc(life.anchor) + "</span>" +
+        '<ul style="margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:.92rem">' +
+        life.plan.map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("") +
+        "</ul></div>";
+    });
+    document.getElementById("life").innerHTML = lifeHtml;
+    document.getElementById("life-card").classList.remove("hidden");
     saveState();
     if (scroll !== false) calendarEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }

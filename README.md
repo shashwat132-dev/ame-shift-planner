@@ -12,6 +12,12 @@ sessions realistically fit around your roster.
 It is a single static HTML file — no build step, no sign-up, no tracking.
 Everything runs locally in your browser, so it also works offline once saved.
 
+## Life around the roster
+
+Beyond the calendar, the planner suggests one realistic anchor per day —
+sleep, gym or swim placement, errands, reading and people — placed where
+energy actually is for morning, afternoon, night and off days.
+
 ## Why
 
 Line and base maintenance rosters rotate in ways that are hard to reason

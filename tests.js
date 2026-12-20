@@ -138,5 +138,17 @@ eq("ordinal 1st", L.longDate(new Date(2027, 0, 1)), "1st January 2027");
 eq("ordinal 23rd", L.longDate(new Date(2027, 0, 23)), "23rd January 2027");
 check("pdf lines use long dates", pdfLines.some(l => /\d+(st|nd|rd|th) [A-Z][a-z]+ 202\d/.test(l)));
 
+
+console.log("Life around the roster");
+const lifeNight = L.planLifeDay(sched[4], sched[5]);
+check("night day protects sleep", /Protect the day sleep/.test(lifeNight.anchor));
+check("night day avoids hard training", lifeNight.plan.some(x => /no hard training/.test(x)));
+const lifeOff = L.planLifeDay(sched[7], sched[8]);
+check("off day is for people", lifeOff.plan.some(x => /Family/.test(x)));
+const lifeMorning = L.planLifeDay(sched[0], sched[1]);
+check("morning day has gym after shift", /Gym after shift/.test(lifeMorning.anchor));
+const lifeAfternoon = L.planLifeDay(sched[2], sched[3]);
+check("afternoon day owns the morning", /Own the morning/.test(lifeAfternoon.anchor));
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);
