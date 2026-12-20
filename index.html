@@ -526,6 +526,17 @@ function pdfEscape(t) {
   return String(t).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
     .replace(/[^\x20-\x7E]/g, "-");
 }
+function wrapPdfLine(text, indent) {
+  var width = 92, out = [], rest = String(text);
+  while (indent.length + rest.length > width) {
+    var cut = rest.lastIndexOf(" ", width - indent.length);
+    if (cut <= 0) break;
+    out.push(indent + rest.slice(0, cut));
+    rest = rest.slice(cut + 1);
+  }
+  out.push(indent + rest);
+  return out;
+}
 function buildPdfLines(schedule, rests, risks, opts) {
   var lines = [];
   lines.push("AME Shift Planner");
@@ -549,6 +560,16 @@ function buildPdfLines(schedule, rests, risks, opts) {
     lines.push("Rest & fatigue checks: no risky sequences found in this window.");
     lines.push("");
   }
+  lines.push("Life around the roster (next " + Math.min(14, schedule.length) + " days):");
+  schedule.slice(0, 14).forEach(function (day, i) {
+    var d = day.date;
+    var dow = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getDay()];
+    var life = planLifeDay(day, schedule[i + 1]);
+    wrapPdfLine(dow + ", " + longDate(d) + " - " + SHIFT_LABELS[day.type] +
+      ": " + life.anchor, "  ").forEach(function (l) { lines.push(l); });
+    wrapPdfLine(life.plan.join("; "), "    ").forEach(function (l) { lines.push(l); });
+  });
+  lines.push("");
   var perWeek = weeklyHours(schedule);
   for (var w = 0; w < opts.weeks; w++) {
     var weekDays = schedule.slice(w * 7, w * 7 + 7);
