@@ -121,5 +121,17 @@ eq("bad pattern rejected", L.decodeState("p=XYZ&s=2026-12-21&w=8&ms=06:00&me=14:
 eq("bad time rejected", L.decodeState(L.encodeState(state).replace("ms=06:00", "ms=25:99")), null);
 eq("empty query rejected", L.decodeState(""), null);
 
+
+console.log("PDF export");
+const pdfLines = L.buildPdfLines(sched, L.restBeforeEach(sched), cleanRisks, state);
+check("pdf lines start with title", pdfLines[0] === "AME Shift Planner");
+check("pdf lines include a night shift with (+1)",
+  pdfLines.some(l => /Night/.test(l) && /\(\+1\)/.test(l)));
+const pdf = L.makePdf(pdfLines);
+check("pdf has header and EOF", pdf.startsWith("%PDF-1.4") && pdf.trimEnd().endsWith("%%EOF"));
+check("pdf has xref and catalog", /xref/.test(pdf) && /\/Type \/Catalog/.test(pdf));
+const longPdf = L.makePdf(Array.from({ length: 200 }, (_, i) => "line " + i));
+check("long pdf paginates", (longPdf.match(/\/Type \/Page[^s]/g) || []).length >= 4);
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

@@ -31,7 +31,8 @@ things that protect recovery: sleep and exercise.
 - **Custom shift times** — set your own start/end for each shift type,
   including night shifts that cross midnight.
 - **4 / 8 / 12-week calendar** — week-by-week view with dates, shift times,
-  and today highlighted. Mobile-friendly, light/dark aware, printable.
+  and today highlighted. Mobile-friendly, light/dark aware. **Download PDF** generates the roster as a
+  PDF file directly in the browser (works in in-app browsers where print does nothing).
 - **Rest calculation** — exact rest hours before every shift, measured from
   the end of your previous working shift (off days included correctly).
 - **Fatigue risk flags**
